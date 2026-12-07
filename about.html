@@ -504,23 +504,36 @@
         requestAnimationFrame(tick);
       }
 
-      // 當 stats grid 進入視窗時才觸發，且只觸發一次
-      const statsGrid = document.getElementById('statsGrid');
+      // 當 stats grid 進入視窗（或因錨點跳轉已滑過）時觸發，且只觸發一次
+      const statsGrid = document.getElementById('statsGrid') || document.querySelector('.stats-grid');
       if (!statsGrid) return;
+
+      let hasAnimated = false;
+      function triggerCounters() {
+        if (hasAnimated) return;
+        hasAnimated = true;
+        // 每個數字稍微錯開啟動（更有層次感）
+        counters.forEach((counter, i) => {
+          setTimeout(() => animateCounter(counter), i * 120);
+        });
+      }
 
       const observer = new IntersectionObserver((entries) => {
         entries.forEach(entry => {
           if (entry.isIntersecting) {
             observer.unobserve(entry.target);
-            // 每個數字稍微錯開啟動（更有層次感）
-            counters.forEach((counter, i) => {
-              setTimeout(() => animateCounter(counter), i * 120);
-            });
+            triggerCounters();
           }
         });
-      }, { threshold: 0.4 });
+      }, { threshold: 0.1 });
 
       observer.observe(statsGrid);
+
+      // 若透過 #history 等錨點直接載入頁面，statsGrid 可能已位於視窗上方或視窗內，立即觸發
+      if (statsGrid.getBoundingClientRect().top < window.innerHeight) {
+        observer.unobserve(statsGrid);
+        triggerCounters();
+      }
     })();
   </script>
 
@@ -561,8 +574,6 @@
           localStorage.setItem('th_cookie_accepted', 'necessary');
           cookieBanner.classList.remove('show');
         });
-      }
-);
       }
 
       // 3. 全站關鍵行為 GA4 事件追蹤 (LINE點擊 / 電話 / 圖檔上傳)
